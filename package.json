@@ -1,0 +1,14 @@
+{
+  "name": "exclusively-ai-vidora-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Official guide and AI chat website for Exclusively AI Vidora",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
