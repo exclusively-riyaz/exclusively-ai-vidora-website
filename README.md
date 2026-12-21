@@ -36,9 +36,8 @@ The helper answers any question about the app: sign-in, WhatsApp code, modes, cl
 
 Provider order:
 
-1. **OpenRouter** — set `OPENROUTER_API_KEY` (and optional `OPENROUTER_MODEL`) in `.env` or the environment.
-2. **Pollinations** — free text API, no key. Used when OpenRouter is not set or fails.
-3. **Local guide** — `lib/knowledge.mjs` answers from the app facts. Works offline, with no key.
+1. **OpenRouter** — set `OPENROUTER_API_KEY` (and optional `OPENROUTER_MODEL`) in `.env` or the environment. Get a key at https://openrouter.ai/keys.
+2. **Local guide** — `lib/knowledge.mjs` answers from the app facts. Works offline, with no key.
 
 The server keeps keys private. Off-topic questions get a short redirect back to the app.
 

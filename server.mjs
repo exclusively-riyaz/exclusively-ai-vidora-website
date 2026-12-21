@@ -4,8 +4,7 @@
  *
  * Chat providers, in order:
  * 1. OpenRouter (if OPENROUTER_API_KEY is set)
- * 2. Pollinations free text API (no key needed, if reachable)
- * 3. Local knowledge base (always works, offline)
+ * 2. Local knowledge base (always works, offline, no key)
  */
 
 import { createServer } from 'node:http';
@@ -113,43 +112,6 @@ async function askOpenRouter(message, history) {
   }
 }
 
-async function askPollinations(message, history) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20_000);
-  try {
-    const model = process.env.POLLINATIONS_MODEL || 'openai';
-    const response = await fetch('https://text.pollinations.ai/openai', {
-      method: 'POST',
-      signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        Referer: 'https://exclusively-ai-vidora.example',
-      },
-      body: JSON.stringify({
-        model,
-        referrer: 'exclusively-ai-vidora',
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          ...cleanHistory(history),
-          { role: 'user', content: message },
-        ],
-      }),
-    });
-    if (!response.ok) {
-      console.warn('[chat] Pollinations status', response.status);
-      return null;
-    }
-    const data = await response.json();
-    const answer = data?.choices?.[0]?.message?.content;
-    return typeof answer === 'string' && answer.trim() ? answer.trim() : null;
-  } catch (error) {
-    console.warn('[chat] Pollinations failed:', error.message);
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 async function handleChat(req, res) {
   let payload;
   try {
@@ -176,7 +138,7 @@ async function handleChat(req, res) {
 
   const history = cleanHistory(payload?.history);
 
-  const remote = (await askOpenRouter(message, history)) || (await askPollinations(message, history));
+  const remote = await askOpenRouter(message, history);
   if (remote) {
     sendJson(res, 200, { answer: remote, source: 'model' });
     return;
