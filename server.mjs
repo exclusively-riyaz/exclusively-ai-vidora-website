@@ -9,11 +9,35 @@
 
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { SYSTEM_PROMPT, isOnTopic, localAnswer } from './lib/knowledge.mjs';
 
+/** Read website/.env so a key saved there works with `node server.mjs`. */
+function loadEnv() {
+  let text = '';
+  try {
+    text = readFileSync(new URL('./.env', import.meta.url), 'utf8');
+  } catch {
+    return;
+  }
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#') || line.startsWith('[')) continue;
+    const eq = line.indexOf('=');
+    if (eq < 1) continue;
+    const name = line.slice(0, eq).trim();
+    let value = line.slice(eq + 1).trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    }
+    if (name && !(name in process.env)) process.env[name] = value;
+  }
+}
+
+loadEnv();
 const ROOT = resolve(fileURLToPath(new URL('./public', import.meta.url)));
 const portValue = Number(process.env.PORT);
 const PORT = Number.isInteger(portValue) && portValue > 0 ? portValue : 3000;
@@ -75,6 +99,18 @@ async function askOpenRouter(message, history) {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) return null;
 
+  // Try the chosen model first, then the free auto-router.
+  const preferred = process.env.OPENROUTER_MODEL || 'openrouter/free';
+  const models = [...new Set([preferred, 'openrouter/free'].filter(Boolean))];
+
+  for (const model of models) {
+    const answer = await callOpenRouter(model, key, message, history);
+    if (answer) return { answer, model };
+  }
+  return null;
+}
+
+async function callOpenRouter(model, key, message, history) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 22_000);
   try {
@@ -84,12 +120,13 @@ async function askOpenRouter(message, history) {
       headers: {
         Authorization: `Bearer ${key}`,
         'Content-Type': 'application/json',
+        'HTTP-Referer': 'http://127.0.0.1:3000',
         'X-Title': 'Exclusively AI Vidora Guide',
       },
       body: JSON.stringify({
-        model: process.env.OPENROUTER_MODEL || 'openrouter/free',
+        model,
         temperature: 0.5,
-        max_tokens: 420,
+        max_tokens: 500,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           ...cleanHistory(history),
@@ -98,14 +135,15 @@ async function askOpenRouter(message, history) {
       }),
     });
     if (!response.ok) {
-      console.warn('[chat] OpenRouter status', response.status);
+      const detail = (await response.text()).slice(0, 200);
+      console.warn(`[chat] OpenRouter ${model} status ${response.status}: ${detail}`);
       return null;
     }
     const data = await response.json();
     const answer = data?.choices?.[0]?.message?.content;
     return typeof answer === 'string' && answer.trim() ? answer.trim() : null;
   } catch (error) {
-    console.warn('[chat] OpenRouter failed:', error.message);
+    console.warn(`[chat] OpenRouter ${model} failed:`, error.message);
     return null;
   } finally {
     clearTimeout(timer);
@@ -140,7 +178,7 @@ async function handleChat(req, res) {
 
   const remote = await askOpenRouter(message, history);
   if (remote) {
-    sendJson(res, 200, { answer: remote, source: 'model' });
+    sendJson(res, 200, { answer: remote.answer, source: 'model', model: remote.model });
     return;
   }
 
@@ -194,7 +232,8 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/api/health') {
     sendJson(res, 200, {
       ok: true,
-      model: Boolean(process.env.OPENROUTER_API_KEY) ? 'openrouter' : 'free fallback',
+      model: process.env.OPENROUTER_API_KEY ? 'openrouter' : 'guide only',
+      modelId: process.env.OPENROUTER_API_KEY ? process.env.OPENROUTER_MODEL || 'openrouter/free' : null,
     });
     return;
   }
@@ -207,7 +246,9 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  const mode = process.env.OPENROUTER_API_KEY ? 'OpenRouter model' : 'free model fallback + guide answers';
+  const mode = process.env.OPENROUTER_API_KEY
+    ? `OpenRouter model (${process.env.OPENROUTER_MODEL || 'openrouter/free'}), guide answers as fallback`
+    : 'guide answers only (add OPENROUTER_API_KEY to .env for a live model)';
   console.log(`Vidora guide site: http://${HOST}:${PORT}`);
   console.log(`Chat agent: ${mode}`);
 });

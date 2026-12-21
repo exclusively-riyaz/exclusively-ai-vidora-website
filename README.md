@@ -36,8 +36,24 @@ The helper answers any question about the app: sign-in, WhatsApp code, modes, cl
 
 Provider order:
 
-1. **OpenRouter** — set `OPENROUTER_API_KEY` (and optional `OPENROUTER_MODEL`) in `.env` or the environment. Get a key at https://openrouter.ai/keys.
-2. **Local guide** — `lib/knowledge.mjs` answers from the app facts. Works offline, with no key.
+1. **OpenRouter model** — set `OPENROUTER_API_KEY` in `.env` or the environment. Get a key at https://openrouter.ai/keys.
+2. **Local guide** — `lib/knowledge.mjs` answers from the app facts. Works offline, with no key, and takes over if the model fails.
+
+### Add a live model
+
+1. Open https://openrouter.ai/keys and make a free account.
+2. Click **Create Key**, then copy the key. It starts with `sk-or-v1-`.
+3. In `website/`, copy `.env.example` to `.env`.
+4. Set the key:
+
+```env
+OPENROUTER_API_KEY=sk-or-v1-your-key-here
+OPENROUTER_MODEL=openrouter/free
+```
+
+5. Restart `node server.mjs`. The start log prints `OpenRouter model (...), guide answers as fallback`.
+
+`openrouter/free` picks an available free model for each request. Name a model to pin one, for example `nvidia/nemotron-3.5-lightning:free`. Free models have daily limits. When a limit is hit, the helper falls back to the guide answers, so the chat always replies.
 
 The server keeps keys private. Off-topic questions get a short redirect back to the app.
 
