@@ -205,7 +205,7 @@ async function serveStatic(req, res, pathname) {
     }
     const body = await readFile(filePath);
     const ext = extname(filePath).toLowerCase();
-    const cache = ext === '.html' ? 'no-cache' : 'public, max-age=86400';
+    const cache = ext === '.html' || ext === '.css' ? 'no-cache' : 'public, max-age=86400';
     send(res, 200, body, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cache });
   } catch {
     // Friendly 404 for a missing page, plain message for a missing asset.
