@@ -249,7 +249,7 @@ code {
 }
 .phone img { border-radius: 30px; width: 100%; height: auto; }
 .phone-notch { display: none; }
-.phone-hero { width: min(316px, 100%); }
+.phone-hero { width: min(286px, 100%); }
 
 .hero-badge {
   position: absolute; display: flex; flex-direction: column; gap: 2px;
